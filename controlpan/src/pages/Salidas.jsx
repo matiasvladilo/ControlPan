@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
-import { fmt, fmtCantidad, fmtDate, today, localesActivos } from '../utils';
+import { fmt, fmtCantidad, fmtDate, today, localesActivos, nombresActivos } from '../utils';
+import { estadoPorSalida } from '../services/cc';
 import { Modal, Field } from '../components/Modal';
 import { Icons } from '../components/Icons';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -34,6 +35,16 @@ function ProductoChip({ label, sublabel, active, onClick }) {
       <span style={{ fontSize: 11, color: active ? 'rgba(255,255,255,0.6)' : 'var(--text-3)' }}>{sublabel}</span>
     </button>
   );
+}
+
+// El estado de cobro no es un dato guardado: sale de imputar los pagos del
+// local a sus entregas, de la mas vieja a la mas nueva (ver services/cc.js).
+function CobroBadge({ fila }) {
+  if (!fila)                       return <Badge variant="gray">Previa al corte</Badge>;
+  if (fila.estado === 'sin-cargo') return <Badge variant="gray">Sin cargo</Badge>;
+  if (fila.estado === 'pagada')    return <Badge variant="green">Cobrada</Badge>;
+  if (fila.estado === 'parcial')   return <Badge variant="amber">Parcial</Badge>;
+  return <Badge variant="red">Pendiente</Badge>;
 }
 
 function SalidaModal({ open, onClose, locales, productos, onSave }) {
@@ -210,19 +221,30 @@ function SalidaModal({ open, onClose, locales, productos, onSave }) {
   );
 }
 
-export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
+export function Salidas({ locales, salidas, pagos = [], ajustes = [], productos, onAdd, onDelete }) {
   const [showModal, setShowModal] = useState(false);
   const [confirmId, setConfirmId] = useState(null);
   const [fLocal,   setFLocal]   = useState('');
   const [fDesde,   setFDesde]   = useState('');
   const [fHasta,   setFHasta]   = useState('');
   const [fSearch,  setFSearch]  = useState('');
+  const [fCobro,   setFCobro]   = useState('');
+
+  // Un local inactivo esta cerrado: no se lista y sus movimientos no entran en
+  // ningun total (mismo criterio que Resumen y Cuenta Corriente). Sin esto el
+  // "Por cobrar" de esta pagina no coincidiria con el del Resumen.
+  const activos = useMemo(() => nombresActivos(locales), [locales]);
+  const visibles = useMemo(() => salidas.filter(s => activos.has(s.local)), [salidas, activos]);
 
   const allLocales = useMemo(() =>
-    [...new Set(salidas.map(s => s.local))].sort(), [salidas]);
+    [...new Set(visibles.map(s => s.local))].sort(), [visibles]);
+
+  // Estado de cobro de cada entrega, indexado por id.
+  const estados = useMemo(() =>
+    estadoPorSalida({ salidas: visibles, pagos, ajustes }), [visibles, pagos, ajustes]);
 
   const filtered = useMemo(() => {
-    let data = [...salidas].sort((a, b) =>
+    let data = [...visibles].sort((a, b) =>
       b.fecha.localeCompare(a.fecha) || (b.created_at || '').localeCompare(a.created_at || '')
     );
     if (fLocal)  data = data.filter(s => s.local === fLocal);
@@ -234,10 +256,18 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
         s.local.toLowerCase().includes(q) || (s.comment || '').toLowerCase().includes(q)
       );
     }
+    if (fCobro === 'pendiente') {
+      // Pendientes y parciales: todo lo que todavia tiene plata por cobrar.
+      data = data.filter(s => (estados.get(s.id)?.pendiente || 0) > 0);
+    } else if (fCobro === 'pagada') {
+      data = data.filter(s => estados.get(s.id)?.estado === 'pagada');
+    }
     return data;
-  }, [salidas, fLocal, fDesde, fHasta, fSearch]);
+  }, [visibles, fLocal, fDesde, fHasta, fSearch, fCobro, estados]);
 
   const totalDeuda = filtered.reduce((a, s) => a + (s.deuda || 0), 0);
+  const totalPendiente = filtered.reduce((a, s) => a + (estados.get(s.id)?.pendiente || 0), 0);
+  const pendientes = filtered.filter(s => (estados.get(s.id)?.pendiente || 0) > 0).length;
   const totalKg = filtered
     .filter(s => (s.unidad || 'kg') === 'kg')
     .reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
@@ -245,7 +275,7 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
     .filter(s => s.unidad === 'unidad')
     .reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
 
-  const hasFilter = fLocal || fDesde || fHasta || fSearch;
+  const hasFilter = fLocal || fDesde || fHasta || fSearch || fCobro;
 
   const activeFilterLabel = fDesde && fHasta && fDesde === fHasta
     ? fmtDate(fDesde)
@@ -297,6 +327,11 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
           onChange={e => setFHasta(e.target.value)}
           title="Hasta"
         />
+        <select value={fCobro} onChange={e => setFCobro(e.target.value)} title="Estado de cobro">
+          <option value="">Cobradas y pendientes</option>
+          <option value="pendiente">Solo pendientes</option>
+          <option value="pagada">Solo cobradas</option>
+        </select>
         <input
           type="text"
           placeholder="Buscar..."
@@ -305,7 +340,7 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
         />
         {hasFilter && (
           <button className="btn-outline" style={{ whiteSpace: 'nowrap' }}
-            onClick={() => { setFLocal(''); setFDesde(''); setFHasta(''); setFSearch(''); }}>
+            onClick={() => { setFLocal(''); setFDesde(''); setFHasta(''); setFSearch(''); setFCobro(''); }}>
             Limpiar
           </button>
         )}
@@ -316,7 +351,7 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
           <div className="empty-state">
             {Icons.empty}
             <p><strong>Sin entregas</strong><br />
-              {salidas.length === 0
+              {visibles.length === 0
                 ? 'Registra la primera entrega del día.'
                 : 'No hay entregas que coincidan con los filtros.'}
             </p>
@@ -333,6 +368,8 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
                 <th className="right">Cantidad</th>
                 <th className="right">Precio unit.</th>
                 <th className="right">Total</th>
+                <th>Cobro</th>
+                <th className="right">Por cobrar</th>
                 <th>Comentario</th>
                 <th></th>
               </tr>
@@ -340,6 +377,8 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
             <tbody>
               {filtered.map(s => {
                 const u = s.unidad || 'kg';
+                const fila = estados.get(s.id);
+                const pendiente = fila?.pendiente || 0;
                 return (
                   <tr key={s.id}>
                     <td className="muted">{fmtDate(s.fecha)}</td>
@@ -352,6 +391,10 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
                     <td className="mono right">{fmtCantidad(s.kg, u)}</td>
                     <td className="mono right">{fmt(s.precio)}/{u === 'kg' ? 'kg' : 'u.'}</td>
                     <td className="mono right">{fmt(s.deuda)}</td>
+                    <td><CobroBadge fila={fila} /></td>
+                    <td className="mono right" style={{ color: pendiente > 0 ? 'var(--red)' : 'var(--text-3)' }}>
+                      {pendiente > 0 ? fmt(pendiente) : '—'}
+                    </td>
                     <td className="muted">{s.comment || ''}</td>
                     <td>
                       <button className="btn-danger" title="Eliminar" onClick={() => setConfirmId(s.id)}>
@@ -370,6 +413,10 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
                 </td>
                 <td></td>
                 <td className="mono right" style={{ fontWeight: 600, color: 'var(--text)' }}>{fmt(totalDeuda)}</td>
+                <td></td>
+                <td className="mono right" style={{ fontWeight: 600, color: totalPendiente > 0 ? 'var(--red)' : 'var(--text-3)' }}>
+                  {totalPendiente > 0 ? fmt(totalPendiente) : '—'}
+                </td>
                 <td colSpan={2}></td>
               </tr>
             </tfoot>
@@ -394,6 +441,26 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
               {fmt(totalDeuda)}
             </span>
             <span style={{ fontSize: 12, opacity: 0.5 }}>{filtered.length} entregas</span>
+          </div>
+          <div style={{
+            flex: 1, minWidth: 160,
+            background: 'var(--surface)',
+            border: `1px solid ${totalPendiente > 0 ? 'var(--red-border)' : 'var(--border)'}`,
+            borderRadius: 'var(--r-lg)', padding: '16px 20px',
+            display: 'flex', flexDirection: 'column', gap: 4,
+          }}>
+            <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Por cobrar
+            </span>
+            <span style={{
+              fontFamily: 'var(--mono)', fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em',
+              color: totalPendiente > 0 ? 'var(--red)' : 'var(--green)',
+            }}>
+              {fmt(totalPendiente)}
+            </span>
+            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+              {pendientes} {pendientes === 1 ? 'entrega' : 'entregas'} sin cobrar del todo
+            </span>
           </div>
           {totalKg > 0 && (
             <div style={{

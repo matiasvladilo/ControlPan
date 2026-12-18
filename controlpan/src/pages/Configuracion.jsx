@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { fmt, fmtDate, monthLabel, esActivo, localesActivos } from '../utils';
-import { calcularCC } from '../services/cc';
+import { calcularCC, PREFIJO_APERTURA, esAjusteApertura } from '../services/cc';
 import { Badge } from '../components/Badge';
 import { Modal, Field } from '../components/Modal';
 import { Icons } from '../components/Icons';
@@ -343,7 +343,8 @@ function ProductoGlobalModal({ open, onClose, localesActivos, onSave }) {
 // Fija el saldo de arranque de cada local a una fecha de corte, sin borrar ni
 // modificar su historial: guarda la diferencia como un ajuste. Para deshacerlo
 // se pone el campo en blanco, que borra el ajuste.
-const PREFIJO_APERTURA = 'Saldo inicial';
+// El prefijo del comentario vive en services/cc.js: es lo que mira la
+// imputacion de pagos para saber desde donde arrancar.
 
 // Ultimo dia del mes 'YYYY-MM', que es la fecha que lleva el ajuste.
 function finDeMes(ym) {
@@ -376,7 +377,7 @@ function SaldosInicialesModal({ onClose, locales, salidas, pagos, ajustes, onSav
   // Un ajuste de apertura es el que esta en la fecha de corte y lleva el
   // prefijo. Se excluye del calculo base: si no, cada vez que se abriera el
   // modal el saldo ya vendria corregido y el ajuste se duplicaria.
-  const esApertura = (a) => a.fecha === fechaCorte && (a.comment || '').startsWith(PREFIJO_APERTURA);
+  const esApertura = (a) => a.fecha === fechaCorte && esAjusteApertura(a);
   const ajustesBase = ajustes.filter(a => !esApertura(a));
 
   const filas = useMemo(() => {

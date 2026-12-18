@@ -119,6 +119,8 @@ export default function App() {
               <Salidas
                 locales={store.locales}
                 salidas={store.salidas}
+                pagos={store.pagos}
+                ajustes={store.ajustes}
                 productos={store.productos}
                 onAdd={store.addSalida}
                 onDelete={store.removeSalida}
