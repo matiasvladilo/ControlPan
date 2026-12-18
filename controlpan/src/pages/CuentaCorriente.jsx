@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
 import { fmt, fmtKg, fmtDate, monthLabel, localesActivos } from '../utils';
+import { calcularCC, totalesCC } from '../services/cc';
 import { StatusBadge } from '../components/Badge';
 import { Icons } from '../components/Icons';
 
-export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
+export function CuentaCorriente({ locales, salidas, pagos, ajustes = [], onPago }) {
   const [filtro, setFiltro] = useState('');
   const [mes,    setMes]    = useState('');
   const [modo,   setModo]   = useState('acumulado');
@@ -17,30 +18,13 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
     const set = new Set([
       ...salidas.map(s => s.fecha.substring(0, 7)),
       ...pagos.map(p => p.fecha.substring(0, 7)),
+      ...ajustes.map(a => a.fecha.substring(0, 7)),
     ]);
     return [...set].sort().reverse();
-  }, [salidas, pagos]);
-
-  function enRango(fecha) {
-    if (!mes) return true;
-    const m = fecha.substring(0, 7);
-    return porMes ? m === mes : m <= mes;
-  }
-
-  function getCCFiltered(nombre) {
-    const sl = salidas.filter(s => s.local === nombre && enRango(s.fecha));
-    const pl = pagos.filter(p => p.local === nombre && enRango(p.fecha));
-    const deuda    = sl.reduce((a, s) => a + (s.deuda || 0), 0);
-    const pagado   = pl.reduce((a, p) => a + (p.monto || 0), 0);
-    const kg       = sl.filter(s => (s.unidad || 'kg') === 'kg').reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
-    const unidades = sl.filter(s => s.unidad === 'unidad').reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
-    // Las fechas son 'YYYY-MM-DD', asi que el orden alfabetico es el cronologico.
-    const ultimoPago = pl.reduce((a, p) => (a === null || p.fecha > a ? p.fecha : a), null);
-    return { deuda, pagado, saldo: deuda - pagado, kg, unidades, ultimoPago };
-  }
+  }, [salidas, pagos, ajustes]);
 
   const data = localesActivos(locales)
-    .map(l => ({ ...l, cc: getCCFiltered(l.nombre) }))
+    .map(l => ({ ...l, cc: calcularCC(l.nombre, { salidas, pagos, ajustes }, { mes, porMes }) }))
     .filter(l => {
       // En vista por mes, un local sin movimientos ese mes es solo ruido.
       if (porMes && l.cc.deuda === 0 && l.cc.pagado === 0) return false;
@@ -50,9 +34,11 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
     })
     .sort((a, b) => b.cc.saldo - a.cc.saldo);
 
-  const totalDeuda  = data.reduce((a, l) => a + l.cc.deuda, 0);
-  const totalPagado = data.reduce((a, l) => a + l.cc.pagado, 0);
-  const totalSaldo  = data.reduce((a, l) => a + l.cc.saldo, 0);
+  const totales     = totalesCC(data);
+  const totalDeuda  = totales.deuda;
+  const totalPagado = totales.pagado;
+  const totalSaldo  = totales.saldo;
+  const hayAjustes  = data.some(l => l.cc.ajuste !== 0);
 
   // Meses enteros transcurridos desde una fecha hasta el cierre del periodo
   // mostrado (el mes elegido, o el mes en curso si se ven todos).
@@ -111,6 +97,7 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                 <th className="right">KG entregados</th>
                 <th className="right">{porMes ? 'Entregado' : 'Deuda total'}</th>
                 <th className="right">Cobrado</th>
+                {hayAjustes && <th className="right">Ajuste</th>}
                 <th>Último pago</th>
                 <th style={{ minWidth: 100 }}>Progreso</th>
                 <th className="right">{porMes ? 'Neto del mes' : 'Saldo'}</th>
@@ -138,6 +125,11 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                     <td className="mono right">{fmtKg(l.cc.kg)}</td>
                     <td className="mono right">{fmt(l.cc.deuda)}</td>
                     <td className="mono right" style={{ color: 'var(--green)' }}>{fmt(l.cc.pagado)}</td>
+                    {hayAjustes && (
+                      <td className="mono right" style={{ color: l.cc.ajuste ? 'var(--text-2)' : 'var(--text-3)' }}>
+                        {l.cc.ajuste ? fmt(l.cc.ajuste) : '—'}
+                      </td>
+                    )}
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {(() => {
                         const n = mesesDesde(l.cc.ultimoPago);
@@ -188,6 +180,7 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                 <td></td>
                 <td className="mono right" style={{ fontWeight: 600 }}>{fmt(totalDeuda)}</td>
                 <td className="mono right" style={{ fontWeight: 600, color: 'var(--green)' }}>{fmt(totalPagado)}</td>
+                {hayAjustes && <td className="mono right" style={{ fontWeight: 600 }}>{fmt(totales.ajuste)}</td>}
                 <td></td>
                 <td></td>
                 <td className="mono right" style={{ fontWeight: 700, color: totalSaldo > 0 ? 'var(--red)' : 'var(--green)' }}>{fmt(totalSaldo)}</td>

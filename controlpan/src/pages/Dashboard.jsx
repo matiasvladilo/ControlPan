@@ -20,7 +20,7 @@ function StatCard({ label, value, sub, valueClass, icon, iconBg, iconColor, acce
   );
 }
 
-export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
+export function Dashboard({ locales, salidas, pagos, ajustes = [], getCC, onPago }) {
   const now = new Date();
   const mes = currentMonth();
 
@@ -34,9 +34,12 @@ export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
   const salidasMes = salidasAct.filter(s => s.fecha.startsWith(mes));
   const pagosMes   = pagosAct.filter(p => p.fecha.startsWith(mes));
 
-  const totalDeuda  = salidasAct.reduce((a, s) => a + (s.deuda  || 0), 0);
-  const totalPagado = pagosAct.reduce((a, p)   => a + (p.monto  || 0), 0);
-  const saldoTotal  = totalDeuda - totalPagado;
+  const ajustesAct  = ajustes.filter(a => activos.has(a.local));
+
+  const totalDeuda  = salidasAct.reduce((a, s) => a + (Number(s.deuda) || 0), 0);
+  const totalPagado = pagosAct.reduce((a, p)   => a + (Number(p.monto) || 0), 0);
+  const totalAjuste = ajustesAct.reduce((a, x) => a + (Number(x.monto) || 0), 0);
+  const saldoTotal  = totalDeuda + totalAjuste - totalPagado;
   const kgMes       = salidasMes.reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
   const ventasMes   = salidasMes.reduce((a, s) => a + (s.deuda || 0), 0);
   const cobradoMes  = pagosMes.reduce((a, p)   => a + (p.monto || 0), 0);

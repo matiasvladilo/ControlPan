@@ -111,6 +111,7 @@ export default function App() {
                 locales={store.locales}
                 salidas={store.salidas}
                 pagos={store.pagos}
+                ajustes={store.ajustes}
                 getCC={store.getCC}
                 onPago={openPago}
               />
@@ -138,6 +139,7 @@ export default function App() {
                 locales={store.locales}
                 salidas={store.salidas}
                 pagos={store.pagos}
+                ajustes={store.ajustes}
                 onPago={openPago}
               />
             )}
@@ -145,6 +147,11 @@ export default function App() {
               <Configuracion
                 locales={store.locales}
                 productos={store.productos}
+                salidas={store.salidas}
+                pagos={store.pagos}
+                ajustes={store.ajustes}
+                onSaveAjuste={store.saveAjuste}
+                onDeleteAjuste={store.removeAjuste}
                 onSave={store.saveLocal}
                 onDelete={store.removeLocal}
                 onSaveProducto={store.saveProducto}

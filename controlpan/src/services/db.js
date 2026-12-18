@@ -6,7 +6,10 @@
 import { supabase } from './supabaseClient';
 
 function handleError(error) {
-  if (error) throw new Error(error.message);
+  if (!error) return;
+  const e = new Error(error.message);
+  e.code = error.code;
+  throw e;
 }
 
 /**
@@ -134,6 +137,53 @@ export async function saveSalida(salida) {
 
 export async function deleteSalida(id) {
   const { error } = await supabase.from('salidas').delete().eq('id', id);
+  handleError(error);
+}
+
+// ── Ajustes ───────────────────────────────────────────────────────────────────
+// Si todavia no se corrio la migracion que crea la tabla 'ajustes', la app
+// tiene que seguir funcionando igual que antes en vez de no cargar nada: sin
+// tabla, no hay ajustes.
+function esTablaInexistente(e) {
+  return e?.code === '42P01' || /relation .*ajustes.* does not exist|Could not find the table/i.test(e?.message || '');
+}
+
+export async function getAjustes() {
+  try {
+    return await fetchAll(() => supabase
+      .from('ajustes')
+      .select('*')
+      .order('fecha', { ascending: false })
+      .order('id', { ascending: false }));
+  } catch (e) {
+    if (esTablaInexistente(e)) {
+      console.warn('Tabla "ajustes" no encontrada: se ignoran los saldos iniciales. Corre la migracion de schema.sql.');
+      return [];
+    }
+    throw e;
+  }
+}
+
+export async function saveAjuste(aj) {
+  if (aj.id) {
+    const { data, error } = await supabase
+      .from('ajustes')
+      .update({ fecha: aj.fecha, monto: aj.monto, comment: aj.comment || '' })
+      .eq('id', aj.id)
+      .select();
+    handleError(error);
+    return data[0];
+  }
+  const { data, error } = await supabase
+    .from('ajustes')
+    .insert({ fecha: aj.fecha, local: aj.local, monto: aj.monto, comment: aj.comment || '' })
+    .select();
+  handleError(error);
+  return data[0];
+}
+
+export async function deleteAjuste(id) {
+  const { error } = await supabase.from('ajustes').delete().eq('id', id);
   handleError(error);
 }
 

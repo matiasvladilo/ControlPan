@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import { fmt, esActivo } from '../utils';
+import { useState, useEffect, useMemo } from 'react';
+import { fmt, fmtDate, monthLabel, esActivo, localesActivos } from '../utils';
+import { calcularCC } from '../services/cc';
 import { Badge } from '../components/Badge';
 import { Modal, Field } from '../components/Modal';
 import { Icons } from '../components/Icons';
@@ -337,7 +338,172 @@ function ProductoGlobalModal({ open, onClose, localesActivos, onSave }) {
 }
 
 // ── Página principal ──────────────────────────────────────────────────────────
-export function Configuracion({ locales, productos, onSave, onDelete, onSaveProducto, onDeleteProducto }) {
+
+// ── Modal de saldos iniciales ─────────────────────────────────────────────────
+// Fija el saldo de arranque de cada local a una fecha de corte, sin borrar ni
+// modificar su historial: guarda la diferencia como un ajuste. Para deshacerlo
+// se pone el campo en blanco, que borra el ajuste.
+const PREFIJO_APERTURA = 'Saldo inicial';
+
+// Ultimo dia del mes 'YYYY-MM', que es la fecha que lleva el ajuste.
+function finDeMes(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+}
+
+function SaldosInicialesModal({ onClose, locales, salidas, pagos, ajustes, onSaveAjuste, onDeleteAjuste }) {
+  const meses = useMemo(() => {
+    const set = new Set([
+      ...salidas.map(s => s.fecha.substring(0, 7)),
+      ...pagos.map(p => p.fecha.substring(0, 7)),
+    ]);
+    return [...set].sort().reverse();
+  }, [salidas, pagos]);
+
+  // Por defecto, el ultimo mes CERRADO: el corte natural es el cierre del mes
+  // anterior, para arrancar limpio el mes en curso.
+  const [corte, setCorte] = useState(() => {
+    const enCurso = new Date().toISOString().substring(0, 7);
+    return meses.find(m => m < enCurso) || meses[0] || '';
+  });
+  // Solo lo que el usuario escribio. Lo ya guardado se deriva al mostrar, para
+  // no tener que sincronizarlo con un efecto.
+  const [valores,  setValores]  = useState({});
+  const [guardando, setGuardando] = useState(false);
+
+  const fechaCorte = corte ? finDeMes(corte) : '';
+
+  // Un ajuste de apertura es el que esta en la fecha de corte y lleva el
+  // prefijo. Se excluye del calculo base: si no, cada vez que se abriera el
+  // modal el saldo ya vendria corregido y el ajuste se duplicaria.
+  const esApertura = (a) => a.fecha === fechaCorte && (a.comment || '').startsWith(PREFIJO_APERTURA);
+  const ajustesBase = ajustes.filter(a => !esApertura(a));
+
+  const filas = useMemo(() => {
+    if (!corte) return [];
+    return localesActivos(locales)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre))
+      .map(l => {
+        const base    = calcularCC(l.nombre, { salidas, pagos, ajustes: ajustesBase }, { mes: corte });
+        const actual  = ajustes.find(a => a.local === l.nombre && esApertura(a));
+        return { local: l, calculado: base.saldo, ajusteActual: actual || null };
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [corte, locales, salidas, pagos, ajustes]);
+
+  // Lo que va en el input: lo tipeado, o el saldo inicial ya guardado.
+  function valorDe(f) {
+    const tocado = valores[f.local.nombre];
+    if (tocado !== undefined) return tocado;
+    return f.ajusteActual ? String(Math.round(f.calculado + Number(f.ajusteActual.monto))) : '';
+  }
+
+  async function handleGuardar() {
+    setGuardando(true);
+    let cambios = 0;
+    try {
+      for (const f of filas) {
+        const crudo = valorDe(f).trim();
+        const actual = f.ajusteActual;
+
+        if (crudo === '') {
+          // Campo vacio: no se fija saldo inicial. Si habia uno, se borra.
+          if (actual) { await onDeleteAjuste(actual.id); cambios++; }
+          continue;
+        }
+        const real = parseFloat(crudo);
+        if (isNaN(real)) continue;
+
+        const monto = Math.round(real - f.calculado);
+        if (monto === 0) {
+          // El sistema ya coincide con la realidad: no hace falta ajuste.
+          if (actual) { await onDeleteAjuste(actual.id); cambios++; }
+          continue;
+        }
+        if (actual && Math.round(Number(actual.monto)) === monto) continue;
+
+        await onSaveAjuste({
+          ...(actual ? { id: actual.id } : {}),
+          fecha:   fechaCorte,
+          local:   f.local.nombre,
+          monto,
+          comment: `${PREFIJO_APERTURA} al ${fmtDate(fechaCorte)}`,
+        });
+        cambios++;
+      }
+      toast.success(cambios === 0 ? 'No hubo cambios' : `${cambios} saldo${cambios > 1 ? 's' : ''} inicial${cambios > 1 ? 'es' : ''} guardado${cambios > 1 ? 's' : ''}`);
+      onClose();
+    } catch (e) {
+      toast.error('Error al guardar: ' + e.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <Modal open onClose={onClose}
+      title="Saldos iniciales"
+      subtitle="Fija desde que numero arranca cada local, sin borrar el historial"
+      actions={<>
+        <button className="btn-outline" onClick={onClose} disabled={guardando}>Cancelar</button>
+        <button className="btn" onClick={handleGuardar} disabled={guardando || !corte}>
+          {guardando ? 'Guardando...' : 'Guardar saldos'}
+        </button>
+      </>}
+    >
+      <div className="info-box" style={{ marginBottom: 16 }}>
+        Escribe cuanto te debe <strong>realmente</strong> cada local al cierre del mes elegido.
+        La diferencia contra lo que calculo el sistema se guarda como un <strong>ajuste</strong>:
+        no se borra ni se modifica ninguna entrega ni ningun pago. Deja el campo en blanco
+        para no fijar nada (o para borrar un saldo inicial ya cargado).
+      </div>
+
+      <Field label="Saldo inicial al cierre de">
+        <select value={corte} onChange={e => { setCorte(e.target.value); setValores({}); }}>
+          <option value="">Elegi un mes</option>
+          {meses.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        </select>
+      </Field>
+
+      {corte && (
+        <div className="table-wrap" style={{ marginTop: 8 }}>
+          <table>
+            <thead>
+              <tr>
+                <th>Local</th>
+                <th className="right">Segun el sistema</th>
+                <th className="right" style={{ minWidth: 140 }}>Debe realmente</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map(f => {
+                const crudo = valorDe(f);
+                const real  = crudo.trim() === '' ? null : parseFloat(crudo);
+                const dif   = real === null || isNaN(real) ? null : Math.round(real - f.calculado);
+                return (
+                  <tr key={f.local.id}>
+                    <td><strong>{f.local.nombre}</strong></td>
+                    <td className="mono right" style={{ color: 'var(--text-2)' }}>{fmt(f.calculado)}</td>
+                    <td className="right">
+                      <input type="number" value={crudo} placeholder="sin fijar"
+                        style={{ width: 130, textAlign: 'right' }}
+                        onChange={e => setValores(v => ({ ...v, [f.local.nombre]: e.target.value }))} />
+                      <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 3, minHeight: 13 }}>
+                        {dif === null ? '' : dif === 0 ? 'sin ajuste' : `ajuste ${fmt(dif)}`}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export function Configuracion({ locales, productos, salidas = [], pagos = [], ajustes = [], onSaveAjuste, onDeleteAjuste, onSave, onDelete, onSaveProducto, onDeleteProducto }) {
   const [showLocalModal,   setShowLocalModal]   = useState(false);
   const [editingLocal,     setEditingLocal]     = useState(null);
   const [confirmLocalId,   setConfirmLocalId]   = useState(null);
@@ -346,6 +512,7 @@ export function Configuracion({ locales, productos, onSave, onDelete, onSaveProd
   const [editingProd,      setEditingProd]      = useState(null);
   const [confirmProdId,    setConfirmProdId]    = useState(null);
   const [showGlobalModal,  setShowGlobalModal]  = useState(false);
+  const [showSaldosModal,  setShowSaldosModal]  = useState(false);
 
   function openNewLocal()     { setEditingLocal(null);  setShowLocalModal(true); }
   function openEditLocal(l)   { setEditingLocal(l);     setShowLocalModal(true); }
@@ -398,6 +565,9 @@ export function Configuracion({ locales, productos, onSave, onDelete, onSaveProd
           </div>
         </div>
         <div className="page-header-actions">
+          <button className="btn-outline" onClick={() => setShowSaldosModal(true)}>
+            Saldos iniciales
+          </button>
           <button className="btn-outline" onClick={() => setShowGlobalModal(true)}>
             {Icons.plus} Producto a todos los locales
           </button>
@@ -453,6 +623,15 @@ export function Configuracion({ locales, productos, onSave, onDelete, onSaveProd
       <LocalModal open={showLocalModal} onClose={() => setShowLocalModal(false)} editing={editingLocal} onSave={handleSaveLocal} />
       <ProductoModal open={showProdModal} onClose={() => setShowProdModal(false)} localNombre={prodLocalNombre} editing={editingProd} onSave={handleSaveProducto} />
       <ProductoGlobalModal open={showGlobalModal} onClose={() => setShowGlobalModal(false)} localesActivos={activos} onSave={onSaveProducto} />
+      {showSaldosModal && <SaldosInicialesModal
+        onClose={() => setShowSaldosModal(false)}
+        locales={locales}
+        salidas={salidas}
+        pagos={pagos}
+        ajustes={ajustes}
+        onSaveAjuste={onSaveAjuste}
+        onDeleteAjuste={onDeleteAjuste}
+      />}
       <ConfirmDialog open={confirmLocalId !== null} onClose={() => setConfirmLocalId(null)} onConfirm={() => handleDeleteLocal(confirmLocalId)} title="Eliminar local" message="¿Estás seguro de que quieres eliminar este local?" />
       <ConfirmDialog open={confirmProdId !== null} onClose={() => setConfirmProdId(null)} onConfirm={() => handleDeleteProducto(confirmProdId)} title="Eliminar producto" message="¿Eliminar este producto del local?" />
     </div>
