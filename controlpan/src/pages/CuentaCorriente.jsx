@@ -6,6 +6,12 @@ import { Icons } from '../components/Icons';
 export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
   const [filtro, setFiltro] = useState('');
   const [mes,    setMes]    = useState('');
+  const [modo,   setModo]   = useState('acumulado');
+
+  // 'acumulado' = saldo al cierre del mes elegido (incluye todo lo anterior).
+  // 'mes'       = solo lo entregado y cobrado dentro de ese mes.
+  // Sin mes elegido no hay distincion posible: siempre es el acumulado total.
+  const porMes = modo === 'mes' && !!mes;
 
   const meses = useMemo(() => {
     const set = new Set([
@@ -15,9 +21,15 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
     return [...set].sort().reverse();
   }, [salidas, pagos]);
 
+  function enRango(fecha) {
+    if (!mes) return true;
+    const m = fecha.substring(0, 7);
+    return porMes ? m === mes : m <= mes;
+  }
+
   function getCCFiltered(nombre) {
-    const sl = salidas.filter(s => s.local === nombre && (!mes || s.fecha.substring(0, 7) <= mes));
-    const pl = pagos.filter(p => p.local === nombre && (!mes || p.fecha.substring(0, 7) <= mes));
+    const sl = salidas.filter(s => s.local === nombre && enRango(s.fecha));
+    const pl = pagos.filter(p => p.local === nombre && enRango(p.fecha));
     const deuda    = sl.reduce((a, s) => a + (s.deuda || 0), 0);
     const pagado   = pl.reduce((a, p) => a + (p.monto || 0), 0);
     const kg       = sl.filter(s => (s.unidad || 'kg') === 'kg').reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
@@ -29,6 +41,8 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
     .filter(l => l.estado === 'ACTIVO')
     .map(l => ({ ...l, cc: getCCFiltered(l.nombre) }))
     .filter(l => {
+      // En vista por mes, un local sin movimientos ese mes es solo ruido.
+      if (porMes && l.cc.deuda === 0 && l.cc.pagado === 0) return false;
       if (filtro === 'deuda')  return l.cc.saldo > 0;
       if (filtro === 'pagado') return l.cc.deuda > 0 && l.cc.saldo <= 0;
       return true;
@@ -39,9 +53,11 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
   const totalPagado = data.reduce((a, l) => a + l.cc.pagado, 0);
   const totalSaldo  = data.reduce((a, l) => a + l.cc.saldo, 0);
 
-  const subLabel = mes
-    ? `Saldo acumulado hasta fin de ${monthLabel(mes)}`
-    : 'Saldo total acumulado';
+  const subLabel = !mes
+    ? 'Saldo total acumulado'
+    : porMes
+      ? `Movimiento de ${monthLabel(mes)} — solo entregas y cobros de ese mes`
+      : `Saldo acumulado hasta fin de ${monthLabel(mes)}`;
 
   return (
     <div>
@@ -51,9 +67,14 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
           <div className="page-sub">{subLabel}</div>
         </div>
         <div className="page-header-actions">
-          <select value={mes} onChange={e => setMes(e.target.value)}>
+          <select value={mes} onChange={e => { setMes(e.target.value); if (!e.target.value) setModo('acumulado'); }}>
             <option value="">Todos los meses</option>
             {meses.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+          </select>
+          <select value={modo} onChange={e => setModo(e.target.value)} disabled={!mes}
+            title={mes ? undefined : 'Elegi un mes para ver su movimiento'}>
+            <option value="acumulado">Saldo acumulado</option>
+            <option value="mes">Movimiento del mes</option>
           </select>
           <select value={filtro} onChange={e => setFiltro(e.target.value)}>
             <option value="">Todos</option>
@@ -77,10 +98,10 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
               <tr>
                 <th>Local</th>
                 <th className="right">KG entregados</th>
-                <th className="right">Deuda total</th>
+                <th className="right">{porMes ? 'Entregado' : 'Deuda total'}</th>
                 <th className="right">Cobrado</th>
                 <th style={{ minWidth: 100 }}>Progreso</th>
-                <th className="right">Saldo</th>
+                <th className="right">{porMes ? 'Neto del mes' : 'Saldo'}</th>
                 <th></th>
               </tr>
             </thead>
@@ -94,7 +115,7 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <strong>{l.nombre}</strong>
-                        <StatusBadge saldo={l.cc.saldo} deuda={l.cc.deuda} />
+                        {!porMes && <StatusBadge saldo={l.cc.saldo} deuda={l.cc.deuda} />}
                       </div>
                       {l.cc.unidades > 0 && (
                         <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
@@ -121,7 +142,7 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                       {fmt(l.cc.saldo)}
                     </td>
                     <td>
-                      {l.cc.saldo > 0 && (
+                      {!porMes && l.cc.saldo > 0 && (
                         <button className="btn-outline btn-sm" onClick={() => onPago(l.nombre)}>
                           {Icons.plus} Pago
                         </button>

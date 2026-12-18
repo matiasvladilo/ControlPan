@@ -509,7 +509,8 @@ tfoot td {
   align-items: center;
 }
 .filter-row select,
-.filter-row input {
+.filter-row input,
+.page-header-actions select {
   border: 1.5px solid var(--border-strong);
   border-radius: var(--r-md);
   padding: 7px 11px;
@@ -521,9 +522,19 @@ tfoot td {
   transition: var(--t-fast);
 }
 .filter-row select:hover,
-.filter-row input:hover { border-color: var(--text-3); }
+.filter-row input:hover,
+.page-header-actions select:hover { border-color: var(--text-3); }
 .filter-row select:focus,
-.filter-row input:focus { border-color: var(--text); box-shadow: 0 0 0 3px rgba(24,24,26,.07); }
+.filter-row input:focus,
+.page-header-actions select:focus { border-color: var(--text); box-shadow: 0 0 0 3px rgba(24,24,26,.07); }
+.filter-row select:disabled,
+.filter-row input:disabled,
+.page-header-actions select:disabled {
+  background: var(--bg);
+  color: var(--text-3);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
 
 /* ── Section title ───────────────────────────────────────────────────────────── */
 .section-title {
@@ -913,6 +924,7 @@ tbody tr.row-inactive:hover { background: var(--bg-2); }
   /* Filter row */
   .filter-row  { flex-direction: column; gap: 8px; }
   .filter-row select,
+  .page-header-actions select,
   .filter-row input {
     width: 100%;
     font-size: 16px; /* prevent iOS zoom */
