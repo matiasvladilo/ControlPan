@@ -9,14 +9,32 @@ function handleError(error) {
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Trae TODAS las filas de una tabla paginando de a PAGE_SIZE.
+ * PostgREST corta en 1000 filas por request (max-rows), asi que sin esto
+ * las tablas grandes se leen incompletas y los saldos salen mal.
+ */
+const PAGE_SIZE = 1000;
+
+async function fetchAll(build) {
+  const rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await build().range(from, from + PAGE_SIZE - 1);
+    handleError(error);
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 // ── Locales ───────────────────────────────────────────────────────────────────
 export async function getLocales() {
-  const { data, error } = await supabase
+  return fetchAll(() => supabase
     .from('locales')
     .select('*')
-    .order('nombre');
-  handleError(error);
-  return data;
+    .order('nombre')
+    .order('id'));
 }
 
 export async function saveLocal(local) {
@@ -55,13 +73,12 @@ export async function deleteLocal(id) {
 
 // ── Productos ─────────────────────────────────────────────────────────────────
 export async function getProductos() {
-  const { data, error } = await supabase
+  return fetchAll(() => supabase
     .from('productos')
     .select('*')
     .order('local')
-    .order('nombre');
-  handleError(error);
-  return data;
+    .order('nombre')
+    .order('id'));
 }
 
 export async function saveProducto(prod) {
@@ -90,12 +107,11 @@ export async function deleteProducto(id) {
 
 // ── Salidas ───────────────────────────────────────────────────────────────────
 export async function getSalidas() {
-  const { data, error } = await supabase
+  return fetchAll(() => supabase
     .from('salidas')
     .select('*')
-    .order('fecha', { ascending: false });
-  handleError(error);
-  return data;
+    .order('fecha', { ascending: false })
+    .order('id', { ascending: false }));
 }
 
 export async function saveSalida(salida) {
@@ -123,12 +139,11 @@ export async function deleteSalida(id) {
 
 // ── Pagos ─────────────────────────────────────────────────────────────────────
 export async function getPagos() {
-  const { data, error } = await supabase
+  return fetchAll(() => supabase
     .from('pagos')
     .select('*')
-    .order('fecha', { ascending: false });
-  handleError(error);
-  return data;
+    .order('fecha', { ascending: false })
+    .order('id', { ascending: false }));
 }
 
 export async function savePago(pago) {
