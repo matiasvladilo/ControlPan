@@ -1,4 +1,4 @@
-import { fmt, fmtKg, today, currentMonth } from '../utils';
+import { fmt, fmtKg, today, currentMonth, localesActivos, nombresActivos } from '../utils';
 import { StatusBadge } from '../components/Badge';
 import { Icons } from '../components/Icons';
 
@@ -24,18 +24,25 @@ export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
   const now = new Date();
   const mes = currentMonth();
 
-  const salidasMes = salidas.filter(s => s.fecha.startsWith(mes));
-  const pagosMes   = pagos.filter(p => p.fecha.startsWith(mes));
+  // Mismo criterio que el resto de la app: los locales inactivos quedan fuera,
+  // y con ellos sus salidas y pagos. Asi el saldo de aca y el de Cuenta
+  // Corriente son siempre el mismo numero.
+  const activos      = nombresActivos(locales);
+  const salidasAct   = salidas.filter(s => activos.has(s.local));
+  const pagosAct     = pagos.filter(p => activos.has(p.local));
 
-  const totalDeuda  = salidas.reduce((a, s) => a + (s.deuda  || 0), 0);
-  const totalPagado = pagos.reduce((a, p)   => a + (p.monto  || 0), 0);
+  const salidasMes = salidasAct.filter(s => s.fecha.startsWith(mes));
+  const pagosMes   = pagosAct.filter(p => p.fecha.startsWith(mes));
+
+  const totalDeuda  = salidasAct.reduce((a, s) => a + (s.deuda  || 0), 0);
+  const totalPagado = pagosAct.reduce((a, p)   => a + (p.monto  || 0), 0);
   const saldoTotal  = totalDeuda - totalPagado;
   const kgMes       = salidasMes.reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
   const ventasMes   = salidasMes.reduce((a, s) => a + (s.deuda || 0), 0);
   const cobradoMes  = pagosMes.reduce((a, p)   => a + (p.monto || 0), 0);
-  const entregasHoy = salidas.filter(s => s.fecha === today()).length;
+  const entregasHoy = salidasAct.filter(s => s.fecha === today()).length;
 
-  const conDeuda = locales
+  const conDeuda = localesActivos(locales)
     .map(l => ({ ...l, cc: getCC(l.nombre) }))
     .filter(l => l.cc.saldo > 0)
     .sort((a, b) => b.cc.saldo - a.cc.saldo);

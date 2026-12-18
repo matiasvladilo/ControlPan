@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { fmt, fmtCantidad, fmtDate, today } from '../utils';
+import { fmt, fmtCantidad, fmtDate, today, localesActivos } from '../utils';
 import { Modal, Field } from '../components/Modal';
 import { Icons } from '../components/Icons';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -44,7 +44,7 @@ function SalidaModal({ open, onClose, locales, productos, onSave }) {
   const [precio,     setPrecio]     = useState('');
   const [comment,    setComment]    = useState('');
 
-  const activeLocales     = locales.filter(l => l.estado === 'ACTIVO').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const activeLocales     = localesActivos(locales).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const selectedLocal     = locales.find(l => l.nombre === local);
   const productosDelLocal = productos.filter(p => p.local === local);
 

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { fmt, fmtKg, monthLabel } from '../utils';
+import { fmt, fmtKg, monthLabel, localesActivos } from '../utils';
 import { StatusBadge } from '../components/Badge';
 import { Icons } from '../components/Icons';
 
@@ -37,8 +37,7 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
     return { deuda, pagado, saldo: deuda - pagado, kg, unidades };
   }
 
-  const data = locales
-    .filter(l => l.estado === 'ACTIVO')
+  const data = localesActivos(locales)
     .map(l => ({ ...l, cc: getCCFiltered(l.nombre) }))
     .filter(l => {
       // En vista por mes, un local sin movimientos ese mes es solo ruido.

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { fmt } from '../utils';
+import { fmt, esActivo } from '../utils';
 import { Badge } from '../components/Badge';
 import { Modal, Field } from '../components/Modal';
 import { Icons } from '../components/Icons';
@@ -106,7 +106,7 @@ function ProductoModal({ open, onClose, localNombre, editing, onSave }) {
 // ── Fila de local con productos expandibles ───────────────────────────────────
 function LocalRow({ local, productos, onEdit, onToggle, onDelete, onAddProducto, onEditProducto, onDeleteProducto }) {
   const [expanded, setExpanded] = useState(false);
-  const isActive = local.estado === 'ACTIVO';
+  const isActive = esActivo(local);
   const misProductos = productos.filter(p => p.local === local.nombre);
 
   return (
@@ -384,7 +384,7 @@ export function Configuracion({ locales, productos, onSave, onDelete, onSaveProd
   }
 
   const sorted    = [...locales].sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const activos   = sorted.filter(l => l.estado === 'ACTIVO');
+  const activos   = sorted.filter(esActivo);
   const inactivos = sorted.filter(l => l.estado === 'INACTIVO');
 
   return (
