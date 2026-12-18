@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { fmt, fmtKg, monthLabel, localesActivos } from '../utils';
+import { fmt, fmtKg, fmtDate, monthLabel, localesActivos } from '../utils';
 import { StatusBadge } from '../components/Badge';
 import { Icons } from '../components/Icons';
 
@@ -34,7 +34,9 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
     const pagado   = pl.reduce((a, p) => a + (p.monto || 0), 0);
     const kg       = sl.filter(s => (s.unidad || 'kg') === 'kg').reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
     const unidades = sl.filter(s => s.unidad === 'unidad').reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
-    return { deuda, pagado, saldo: deuda - pagado, kg, unidades };
+    // Las fechas son 'YYYY-MM-DD', asi que el orden alfabetico es el cronologico.
+    const ultimoPago = pl.reduce((a, p) => (a === null || p.fecha > a ? p.fecha : a), null);
+    return { deuda, pagado, saldo: deuda - pagado, kg, unidades, ultimoPago };
   }
 
   const data = localesActivos(locales)
@@ -51,6 +53,16 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
   const totalDeuda  = data.reduce((a, l) => a + l.cc.deuda, 0);
   const totalPagado = data.reduce((a, l) => a + l.cc.pagado, 0);
   const totalSaldo  = data.reduce((a, l) => a + l.cc.saldo, 0);
+
+  // Meses enteros transcurridos desde una fecha hasta el cierre del periodo
+  // mostrado (el mes elegido, o el mes en curso si se ven todos).
+  function mesesDesde(fecha) {
+    if (!fecha) return null;
+    const [ay, am] = fecha.substring(0, 7).split('-').map(Number);
+    const ref = mes || new Date().toISOString().substring(0, 7);
+    const [by, bm] = ref.split('-').map(Number);
+    return (by - ay) * 12 + (bm - am);
+  }
 
   const subLabel = !mes
     ? 'Saldo total acumulado'
@@ -99,6 +111,7 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                 <th className="right">KG entregados</th>
                 <th className="right">{porMes ? 'Entregado' : 'Deuda total'}</th>
                 <th className="right">Cobrado</th>
+                <th>Último pago</th>
                 <th style={{ minWidth: 100 }}>Progreso</th>
                 <th className="right">{porMes ? 'Neto del mes' : 'Saldo'}</th>
                 <th></th>
@@ -125,6 +138,24 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                     <td className="mono right">{fmtKg(l.cc.kg)}</td>
                     <td className="mono right">{fmt(l.cc.deuda)}</td>
                     <td className="mono right" style={{ color: 'var(--green)' }}>{fmt(l.cc.pagado)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {(() => {
+                        const n = mesesDesde(l.cc.ultimoPago);
+                        // Sin deuda, que haga rato que no pague es normal: no se alarma.
+                        const alerta = l.cc.saldo > 0 && (n === null || n >= 2);
+                        const color = alerta ? 'var(--red)' : 'var(--text-2)';
+                        return (
+                          <div style={{ fontSize: 12, color, fontWeight: alerta ? 600 : 400 }}>
+                            {l.cc.ultimoPago ? fmtDate(l.cc.ultimoPago) : 'Nunca'}
+                            {n !== null && n >= 1 && (
+                              <div style={{ fontSize: 10.5, color: alerta ? 'var(--red)' : 'var(--text-3)', fontWeight: 400 }}>
+                                hace {n} {n === 1 ? 'mes' : 'meses'}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td>
                       {l.cc.deuda > 0 ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -157,6 +188,7 @@ export function CuentaCorriente({ locales, salidas, pagos, onPago }) {
                 <td></td>
                 <td className="mono right" style={{ fontWeight: 600 }}>{fmt(totalDeuda)}</td>
                 <td className="mono right" style={{ fontWeight: 600, color: 'var(--green)' }}>{fmt(totalPagado)}</td>
+                <td></td>
                 <td></td>
                 <td className="mono right" style={{ fontWeight: 700, color: totalSaldo > 0 ? 'var(--red)' : 'var(--green)' }}>{fmt(totalSaldo)}</td>
                 <td></td>
