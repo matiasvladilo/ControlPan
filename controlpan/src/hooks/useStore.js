@@ -1,21 +1,24 @@
 import { useState, useEffect, useCallback } from 'react';
 import * as db from '../services/db';
+import { calcularCC } from '../services/cc';
 
 export function useStore() {
   const [locales,   setLocales]   = useState([]);
   const [salidas,   setSalidas]   = useState([]);
   const [pagos,     setPagos]     = useState([]);
   const [productos, setProductos] = useState([]);
+  const [ajustes,   setAjustes]   = useState([]);
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState(null);
 
   useEffect(() => {
-    Promise.all([db.getLocales(), db.getSalidas(), db.getPagos(), db.getProductos()])
-      .then(([l, s, p, pr]) => {
+    Promise.all([db.getLocales(), db.getSalidas(), db.getPagos(), db.getProductos(), db.getAjustes()])
+      .then(([l, s, p, pr, aj]) => {
         setLocales(l);
         setSalidas(s);
         setPagos(p);
         setProductos(pr);
+        setAjustes(aj);
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
@@ -69,24 +72,33 @@ export function useStore() {
     setPagos(prev => prev.filter(p => p.id !== id));
   }, []);
 
+  // ── Ajustes ────────────────────────────────────────────────────────────────
+  const saveAjuste = useCallback(async (data) => {
+    const saved = await db.saveAjuste(data);
+    setAjustes(await db.getAjustes());
+    return saved;
+  }, []);
+
+  const removeAjuste = useCallback(async (id) => {
+    await db.deleteAjuste(id);
+    setAjustes(prev => prev.filter(a => a.id !== id));
+  }, []);
+
   // ── CC helper ──────────────────────────────────────────────────────────────
-  const getCC = useCallback((nombre) => {
-    const s = salidas.filter(x => x.local === nombre);
-    const p = pagos.filter(x => x.local === nombre);
-    const deuda    = s.reduce((a, x) => a + (x.deuda || 0), 0);
-    const pagado   = p.reduce((a, x) => a + (x.monto || 0), 0);
-    const kg       = s.filter(x => (x.unidad || 'kg') === 'kg').reduce((a, x) => a + (parseFloat(x.kg) || 0), 0);
-    const unidades = s.filter(x => x.unidad === 'unidad').reduce((a, x) => a + (parseFloat(x.kg) || 0), 0);
-    return { deuda, pagado, saldo: deuda - pagado, kg, unidades };
-  }, [salidas, pagos]);
+  // Delega en el calculo unico de services/cc.js.
+  const getCC = useCallback(
+    (nombre) => calcularCC(nombre, { salidas, pagos, ajustes }),
+    [salidas, pagos, ajustes],
+  );
 
   return {
-    locales, salidas, pagos, productos,
+    locales, salidas, pagos, productos, ajustes,
     loading, error,
     saveLocal, removeLocal,
     saveProducto, removeProducto,
     addSalida, removeSalida,
     addPago, removePago,
+    saveAjuste, removeAjuste,
     getCC,
   };
 }

@@ -80,9 +80,8 @@ export default function App() {
 
       <header>
         <div className="logo">
-          <div className="logo-icon">🍞</div>
-          Control Pan
-          <span className="logo-badge">v1.0</span>
+          <img src="/brand/la-oca-wordmark.png" alt="La Oca" className="logo-wordmark" />
+          <span className="logo-badge">Control Pan</span>
         </div>
         <div className="date-display">{dateLabel}</div>
       </header>
@@ -111,6 +110,7 @@ export default function App() {
                 locales={store.locales}
                 salidas={store.salidas}
                 pagos={store.pagos}
+                ajustes={store.ajustes}
                 getCC={store.getCC}
                 onPago={openPago}
               />
@@ -119,6 +119,8 @@ export default function App() {
               <Salidas
                 locales={store.locales}
                 salidas={store.salidas}
+                pagos={store.pagos}
+                ajustes={store.ajustes}
                 productos={store.productos}
                 onAdd={store.addSalida}
                 onDelete={store.removeSalida}
@@ -138,6 +140,7 @@ export default function App() {
                 locales={store.locales}
                 salidas={store.salidas}
                 pagos={store.pagos}
+                ajustes={store.ajustes}
                 onPago={openPago}
               />
             )}
@@ -145,6 +148,11 @@ export default function App() {
               <Configuracion
                 locales={store.locales}
                 productos={store.productos}
+                salidas={store.salidas}
+                pagos={store.pagos}
+                ajustes={store.ajustes}
+                onSaveAjuste={store.saveAjuste}
+                onDeleteAjuste={store.removeAjuste}
                 onSave={store.saveLocal}
                 onDelete={store.removeLocal}
                 onSaveProducto={store.saveProducto}
