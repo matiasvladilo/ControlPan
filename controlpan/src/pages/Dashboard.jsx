@@ -2,10 +2,9 @@ import { fmt, fmtKg, today, currentMonth, localesActivos, nombresActivos } from 
 import { StatusBadge } from '../components/Badge';
 import { Icons } from '../components/Icons';
 
-function StatCard({ label, value, sub, valueClass, icon, iconBg, iconColor, accentColor }) {
+function StatCard({ label, value, sub, valueClass, icon, iconBg, iconColor }) {
   return (
     <div className="stat-card">
-      {accentColor && <div className="stat-card-accent" style={{ background: accentColor }} />}
       <div className="stat-header">
         <div className="stat-label">{label}</div>
         {icon && (
@@ -71,7 +70,6 @@ export function Dashboard({ locales, salidas, pagos, ajustes = [], getCC, onPago
           icon={Icons.deuda}
           iconBg={saldoTotal > 0 ? 'var(--red-bg)' : 'var(--green-bg)'}
           iconColor={saldoTotal > 0 ? 'var(--red)' : 'var(--green)'}
-          accentColor={saldoTotal > 0 ? 'var(--red)' : 'var(--green)'}
         />
         <StatCard
           label="Ventas este mes"
@@ -80,7 +78,6 @@ export function Dashboard({ locales, salidas, pagos, ajustes = [], getCC, onPago
           icon={Icons.ventas}
           iconBg="var(--blue-bg)"
           iconColor="var(--blue)"
-          accentColor="var(--blue)"
         />
         <StatCard
           label="Cobrado este mes"
@@ -90,7 +87,6 @@ export function Dashboard({ locales, salidas, pagos, ajustes = [], getCC, onPago
           icon={Icons.cobrado}
           iconBg="var(--green-bg)"
           iconColor="var(--green)"
-          accentColor="var(--green)"
         />
         <StatCard
           label="Entregas hoy"
@@ -99,7 +95,6 @@ export function Dashboard({ locales, salidas, pagos, ajustes = [], getCC, onPago
           icon={Icons.hoy}
           iconBg="var(--purple-bg)"
           iconColor="var(--purple)"
-          accentColor="var(--purple)"
         />
       </div>
 

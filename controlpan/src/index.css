@@ -1,49 +1,65 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
-
-/* ── Design tokens ───────────────────────────────────────────────────────────── */
+/* ── Design tokens — sistema corporativo La Oca ──────────────────────────────
+   Los nombres de token son los de siempre; cambian los valores, asi que todos
+   los componentes heredan la paleta sin reescribirlos uno por uno.
+   Regla de contraste: la mostaza y el naranja son acentos y RELLENOS, nunca
+   texto sobre fondo claro (1,6:1 y 2,6:1).
+──────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* Colors */
-  --bg:           #F7F6F3;
-  --bg-2:         #EFEDE8;
-  --surface:      #FFFFFF;
-  --surface-2:    #FAFAF8;
-  --border:       #E8E5DD;
-  --border-strong:#C8C4B8;
+  /* Marca */
+  --brand-navy:      #053b84;
+  --brand-navy-soft: #4d77b8;
+  --brand-navy-dark: #03285c;
+  --brand-mustard:   #f9c404;
+  --brand-orange:    #e28b29;
+  --active-bg:       #fff7e0;
+  --active-text:     #053b84;
 
-  --text:         #18181A;
-  --text-2:       #52504A;
-  --text-3:       #98958C;
-  --text-inv:     #FAFAF8;
+  /* Neutros */
+  --bg:           #f5f6fa;
+  --bg-2:         #eef1f7;
+  --surface:      #ffffff;
+  --surface-2:    #f9fafb;
+  --border:       #f3f4f6;
+  --border-strong:#e5e7eb;
 
-  --green:        #267033;
-  --green-bg:     #E8F5E9;
-  --green-mid:    #4CAF50;
-  --red:          #B02020;
-  --red-bg:       #FDECEA;
-  --amber:        #7A4500;
-  --amber-bg:     #FDF3E3;
-  --blue:         #1A5EA8;
-  --blue-bg:      #E8F0FB;
-  --purple:       #5C35A8;
-  --purple-bg:    #EEE8FB;
+  --text:         #111827;
+  --text-2:       #6b7280;
+  --text-3:       #9ca3af;
+  --text-inv:     #ffffff;
+
+  /* Estados. Los *-bg son tintes de fondo; los otros, texto legible. */
+  --green:        #16a34a;
+  --green-bg:     #ecfdf5;
+  --green-mid:    #22c55e;
+  --red:          #b04a4e;
+  --red-bg:       #fbf1f1;
+  --red-border:   #efc4c4;
+  --red-fill:     #d98080;
+  /* Advertencia: tinte mostaza de fondo, texto en un ambar oscuro legible */
+  --amber:        #9a5b12;
+  --amber-bg:     #fff7e0;
+  --blue:         #053b84;
+  --blue-bg:      #e8eefa;
+  --purple:       #4d77b8;
+  --purple-bg:    #eaf0f8;
 
   /* Shadows */
-  --shadow-xs:    0 1px 2px rgba(0,0,0,.05);
-  --shadow-sm:    0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
-  --shadow-md:    0 4px 12px rgba(0,0,0,.09), 0 2px 4px rgba(0,0,0,.05);
+  --shadow-xs:    0 1px 2px rgba(0,0,0,.04);
+  --shadow-sm:    0 1px 2px rgba(0,0,0,.05);
+  --shadow-md:    0 4px 12px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.04);
   --shadow-lg:    0 12px 32px rgba(0,0,0,.12), 0 4px 8px rgba(0,0,0,.06);
   --shadow-modal: 0 24px 64px rgba(0,0,0,.18), 0 8px 16px rgba(0,0,0,.08);
 
   /* Radius */
-  --r-sm:   4px;
-  --r-md:   8px;
-  --r-lg:   12px;
+  --r-sm:   6px;
+  --r-md:   10px;
+  --r-lg:   14px;
   --r-xl:   16px;
   --r-pill: 999px;
 
   /* Fonts */
-  --font: 'IBM Plex Sans', sans-serif;
-  --mono: 'IBM Plex Mono', monospace;
+  --font: -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Transitions */
   --t-fast:   all 0.12s ease;
@@ -61,21 +77,27 @@ body {
   line-height: 1.5;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
+/* Scrollbar discreta */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
 
 /* ── Header ─────────────────────────────────────────────────────────────────── */
 header {
-  background: var(--text);
+  background: var(--brand-navy);
   color: var(--text-inv);
   padding: 0 28px;
-  height: 56px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   position: sticky;
   top: 0;
   z-index: 100;
-  box-shadow: 0 1px 0 rgba(255,255,255,.06);
 }
 
 .logo {
@@ -86,20 +108,17 @@ header {
   align-items: center;
   gap: 8px;
 }
-.logo-icon {
-  width: 28px;
-  height: 28px;
-  background: rgba(255,255,255,.1);
-  border-radius: var(--r-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
+/* El wordmark va sobre navy, escalado solo por alto. */
+.logo-wordmark {
+  height: 30px;
+  width: auto;
+  display: block;
+  user-select: none;
 }
 .logo-badge {
   font-family: var(--mono);
   font-size: 10px;
-  color: rgba(255,255,255,.35);
+  color: rgba(255,255,255,.55);
   font-weight: 400;
   background: rgba(255,255,255,.08);
   padding: 2px 6px;
@@ -107,7 +126,7 @@ header {
 }
 .date-display {
   font-size: 12px;
-  color: rgba(255,255,255,.4);
+  color: rgba(255,255,255,.65);
   font-weight: 400;
 }
 
@@ -143,8 +162,8 @@ nav button:hover {
   background: var(--bg);
 }
 nav button.active {
-  color: var(--text);
-  background: var(--bg-2);
+  color: var(--active-text);
+  background: var(--active-bg);
   font-weight: 600;
 }
 nav button.active svg {
@@ -191,7 +210,7 @@ main {
 
 /* ── Buttons ─────────────────────────────────────────────────────────────────── */
 .btn {
-  background: var(--text);
+  background: var(--brand-navy);
   color: var(--text-inv);
   border: none;
   padding: 9px 18px;
@@ -208,7 +227,7 @@ main {
   box-shadow: var(--shadow-xs);
 }
 .btn:hover {
-  background: #2C2C2E;
+  background: var(--brand-navy-dark);
   box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
@@ -218,7 +237,7 @@ main {
   background: var(--red);
   color: #fff;
 }
-.btn-red:hover { background: #8E1A1A; }
+.btn-red:hover { background: #8f3b3e; }
 
 .btn-outline {
   background: var(--surface);
@@ -237,9 +256,9 @@ main {
   white-space: nowrap;
 }
 .btn-outline:hover {
-  background: var(--bg);
-  border-color: var(--text-3);
-  color: var(--text);
+  background: var(--active-bg);
+  border-color: var(--brand-navy-soft);
+  color: var(--brand-navy);
 }
 
 .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: var(--r-sm); }
@@ -303,7 +322,7 @@ main {
 .stat-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   padding: 20px;
   box-shadow: var(--shadow-xs);
   transition: var(--t-normal);
@@ -311,19 +330,9 @@ main {
   flex-direction: column;
   gap: 0;
   position: relative;
-  overflow: hidden;
 }
 .stat-card:hover {
   box-shadow: var(--shadow-sm);
-  transform: translateY(-1px);
-}
-.stat-card-accent {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
 }
 
 .stat-header {
@@ -333,14 +342,15 @@ main {
   margin-bottom: 12px;
 }
 .stat-label {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   color: var(--text-3);
-  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
 }
 .stat-icon {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--r-md);
   display: flex;
   align-items: center;
@@ -350,7 +360,7 @@ main {
 .stat-value {
   font-family: var(--mono);
   font-size: 26px;
-  font-weight: 500;
+  font-weight: 700;
   color: var(--text);
   letter-spacing: -0.02em;
   line-height: 1.1;
@@ -367,7 +377,7 @@ main {
 .table-wrap {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   overflow: hidden;
   box-shadow: var(--shadow-xs);
 }
@@ -462,8 +472,8 @@ tfoot td {
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
-  border-color: var(--text);
-  box-shadow: 0 0 0 3px rgba(24,24,26,.08);
+  border-color: var(--brand-navy);
+  box-shadow: 0 0 0 4px rgba(5,59,132,.10);
 }
 .field textarea { resize: vertical; min-height: 70px; }
 
@@ -526,7 +536,7 @@ tfoot td {
 .page-header-actions select:hover { border-color: var(--text-3); }
 .filter-row select:focus,
 .filter-row input:focus,
-.page-header-actions select:focus { border-color: var(--text); box-shadow: 0 0 0 3px rgba(24,24,26,.07); }
+.page-header-actions select:focus { border-color: var(--brand-navy); box-shadow: 0 0 0 4px rgba(5,59,132,.10); }
 .filter-row select:disabled,
 .filter-row input:disabled,
 .page-header-actions select:disabled {

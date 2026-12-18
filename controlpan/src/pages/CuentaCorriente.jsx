@@ -107,7 +107,9 @@ export function CuentaCorriente({ locales, salidas, pagos, ajustes = [], onPago 
             <tbody>
               {data.map(l => {
                 const pct = l.cc.deuda > 0 ? Math.min(100, (l.cc.pagado / l.cc.deuda) * 100) : 0;
-                const barColor = pct >= 90 ? 'var(--green)' : pct >= 50 ? 'var(--amber)' : 'var(--red)';
+                // Rellenos, no texto: van con la paleta de relleno (el ambar y el
+                // rojo de texto son oscuros y como barra se ven sucios).
+                const barColor = pct >= 90 ? 'var(--green-mid)' : pct >= 50 ? 'var(--brand-orange)' : 'var(--red-fill)';
                 const saldoColor = l.cc.saldo > 0 ? 'var(--red)' : l.cc.saldo < 0 ? 'var(--green)' : 'var(--text-3)';
                 return (
                   <tr key={l.id}>

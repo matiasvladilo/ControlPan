@@ -80,9 +80,8 @@ export default function App() {
 
       <header>
         <div className="logo">
-          <div className="logo-icon">🍞</div>
-          Control Pan
-          <span className="logo-badge">v1.0</span>
+          <img src="/brand/la-oca-wordmark.png" alt="La Oca" className="logo-wordmark" />
+          <span className="logo-badge">Control Pan</span>
         </div>
         <div className="date-display">{dateLabel}</div>
       </header>

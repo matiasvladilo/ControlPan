@@ -19,8 +19,8 @@ function ProductoChip({ label, sublabel, active, onClick }) {
         gap: 2,
         padding: '10px 14px',
         borderRadius: 'var(--r-md)',
-        border: `1.5px solid ${active ? 'var(--text)' : 'var(--border-strong)'}`,
-        background: active ? 'var(--text)' : 'var(--surface)',
+        border: `1.5px solid ${active ? 'var(--brand-navy)' : 'var(--border-strong)'}`,
+        background: active ? 'var(--brand-navy)' : 'var(--surface)',
         color: active ? 'var(--text-inv)' : 'var(--text-2)',
         fontFamily: 'var(--font)',
         cursor: 'pointer',
@@ -175,7 +175,7 @@ function SalidaModal({ open, onClose, locales, productos, onSave }) {
         {/* Total */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: deuda > 0 ? 'var(--text)' : 'var(--bg)',
+          background: deuda > 0 ? 'var(--brand-navy)' : 'var(--bg)',
           borderRadius: 'var(--r-md)',
           padding: '14px 18px',
           marginBottom: 16,
@@ -383,7 +383,7 @@ export function Salidas({ locales, salidas, productos, onAdd, onDelete }) {
         }}>
           <div style={{
             flex: 1, minWidth: 160,
-            background: 'var(--text)', color: '#fff',
+            background: 'var(--brand-navy)', color: '#fff',
             borderRadius: 'var(--r-lg)', padding: '16px 20px',
             display: 'flex', flexDirection: 'column', gap: 4,
           }}>

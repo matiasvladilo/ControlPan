@@ -87,8 +87,8 @@ function ProductoModal({ open, onClose, localNombre, editing, onSave }) {
             <button key={u.v} type="button" onClick={() => setUnidad(u.v)}
               style={{
                 flex: 1, padding: '8px 12px', borderRadius: 'var(--r-md)',
-                border: `1.5px solid ${unidad === u.v ? 'var(--text)' : 'var(--border-strong)'}`,
-                background: unidad === u.v ? 'var(--text)' : 'var(--surface)',
+                border: `1.5px solid ${unidad === u.v ? 'var(--brand-navy)' : 'var(--border-strong)'}`,
+                background: unidad === u.v ? 'var(--brand-navy)' : 'var(--surface)',
                 color: unidad === u.v ? 'var(--text-inv)' : 'var(--text-2)',
                 fontFamily: 'var(--font)', fontSize: 13, fontWeight: 500,
                 cursor: 'pointer', transition: 'var(--t-fast)',
@@ -290,8 +290,8 @@ function ProductoGlobalModal({ open, onClose, localesActivos, onSave }) {
             <button key={u.v} type="button" onClick={() => setUnidad(u.v)}
               style={{
                 flex: 1, padding: '8px 12px', borderRadius: 'var(--r-md)',
-                border: `1.5px solid ${unidad === u.v ? 'var(--text)' : 'var(--border-strong)'}`,
-                background: unidad === u.v ? 'var(--text)' : 'var(--surface)',
+                border: `1.5px solid ${unidad === u.v ? 'var(--brand-navy)' : 'var(--border-strong)'}`,
+                background: unidad === u.v ? 'var(--brand-navy)' : 'var(--surface)',
                 color: unidad === u.v ? 'var(--text-inv)' : 'var(--text-2)',
                 fontFamily: 'var(--font)', fontSize: 13, fontWeight: 500,
                 cursor: 'pointer', transition: 'var(--t-fast)',
@@ -320,8 +320,8 @@ function ProductoGlobalModal({ open, onClose, localesActivos, onSave }) {
               <button key={l.id} type="button" onClick={() => toggleLocal(l.id)}
                 style={{
                   padding: '5px 12px', borderRadius: 'var(--r-pill)',
-                  border: `1.5px solid ${on ? 'var(--text)' : 'var(--border-strong)'}`,
-                  background: on ? 'var(--text)' : 'var(--surface)',
+                  border: `1.5px solid ${on ? 'var(--brand-navy)' : 'var(--border-strong)'}`,
+                  background: on ? 'var(--brand-navy)' : 'var(--surface)',
                   color: on ? 'var(--text-inv)' : 'var(--text-2)',
                   fontFamily: 'var(--font)', fontSize: 12, fontWeight: 500,
                   cursor: 'pointer', transition: 'var(--t-fast)',
