@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { fmt, fmtDate, today } from '../utils';
+import { fmt, fmtDate, today, localesActivos } from '../utils';
 import { Modal, Field } from '../components/Modal';
 import { Badge } from '../components/Badge';
 import { Icons } from '../components/Icons';
@@ -16,8 +16,7 @@ export function PagoModal({ open, onClose, locales, getCC, prefillLocal, onSave 
   const [forma,   setForma]   = useState('EFECTIVO');
   const [comment, setComment] = useState('');
 
-  const activeLocales = locales
-    .filter(l => l.estado === 'ACTIVO')
+  const activeLocales = localesActivos(locales)
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
   const cc = local ? getCC(local) : null;

@@ -25,3 +25,17 @@ export const monthLabel = (ym) => {
 };
 
 export const currentMonth = () => new Date().toISOString().substring(0, 7);
+
+// ── Criterio unico de locales ────────────────────────────────────────────────
+// Un local INACTIVO se considera cerrado: no se lista en ninguna pantalla y sus
+// salidas y pagos no entran en ningun total. Todas las paginas usan esto, para
+// que Resumen y Cuenta Corriente no puedan volver a contar cosas distintas.
+export const esActivo = (l) => l.estado === 'ACTIVO';
+
+export const localesActivos = (locales) =>
+  locales.filter(esActivo);
+
+// Set de nombres activos, para filtrar salidas/pagos (que referencian al local
+// por nombre, no por id).
+export const nombresActivos = (locales) =>
+  new Set(locales.filter(esActivo).map(l => l.nombre));

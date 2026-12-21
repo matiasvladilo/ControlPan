@@ -1,11 +1,10 @@
-import { fmt, fmtKg, today, currentMonth } from '../utils';
+import { fmt, fmtKg, today, currentMonth, localesActivos, nombresActivos } from '../utils';
 import { StatusBadge } from '../components/Badge';
 import { Icons } from '../components/Icons';
 
-function StatCard({ label, value, sub, valueClass, icon, iconBg, iconColor, accentColor }) {
+function StatCard({ label, value, sub, valueClass, icon, iconBg, iconColor }) {
   return (
     <div className="stat-card">
-      {accentColor && <div className="stat-card-accent" style={{ background: accentColor }} />}
       <div className="stat-header">
         <div className="stat-label">{label}</div>
         {icon && (
@@ -20,22 +19,32 @@ function StatCard({ label, value, sub, valueClass, icon, iconBg, iconColor, acce
   );
 }
 
-export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
+export function Dashboard({ locales, salidas, pagos, ajustes = [], getCC, onPago }) {
   const now = new Date();
   const mes = currentMonth();
 
-  const salidasMes = salidas.filter(s => s.fecha.startsWith(mes));
-  const pagosMes   = pagos.filter(p => p.fecha.startsWith(mes));
+  // Mismo criterio que el resto de la app: los locales inactivos quedan fuera,
+  // y con ellos sus salidas y pagos. Asi el saldo de aca y el de Cuenta
+  // Corriente son siempre el mismo numero.
+  const activos      = nombresActivos(locales);
+  const salidasAct   = salidas.filter(s => activos.has(s.local));
+  const pagosAct     = pagos.filter(p => activos.has(p.local));
 
-  const totalDeuda  = salidas.reduce((a, s) => a + (s.deuda  || 0), 0);
-  const totalPagado = pagos.reduce((a, p)   => a + (p.monto  || 0), 0);
-  const saldoTotal  = totalDeuda - totalPagado;
+  const salidasMes = salidasAct.filter(s => s.fecha.startsWith(mes));
+  const pagosMes   = pagosAct.filter(p => p.fecha.startsWith(mes));
+
+  const ajustesAct  = ajustes.filter(a => activos.has(a.local));
+
+  const totalDeuda  = salidasAct.reduce((a, s) => a + (Number(s.deuda) || 0), 0);
+  const totalPagado = pagosAct.reduce((a, p)   => a + (Number(p.monto) || 0), 0);
+  const totalAjuste = ajustesAct.reduce((a, x) => a + (Number(x.monto) || 0), 0);
+  const saldoTotal  = totalDeuda + totalAjuste - totalPagado;
   const kgMes       = salidasMes.reduce((a, s) => a + (parseFloat(s.kg) || 0), 0);
   const ventasMes   = salidasMes.reduce((a, s) => a + (s.deuda || 0), 0);
   const cobradoMes  = pagosMes.reduce((a, p)   => a + (p.monto || 0), 0);
-  const entregasHoy = salidas.filter(s => s.fecha === today()).length;
+  const entregasHoy = salidasAct.filter(s => s.fecha === today()).length;
 
-  const conDeuda = locales
+  const conDeuda = localesActivos(locales)
     .map(l => ({ ...l, cc: getCC(l.nombre) }))
     .filter(l => l.cc.saldo > 0)
     .sort((a, b) => b.cc.saldo - a.cc.saldo);
@@ -61,7 +70,6 @@ export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
           icon={Icons.deuda}
           iconBg={saldoTotal > 0 ? 'var(--red-bg)' : 'var(--green-bg)'}
           iconColor={saldoTotal > 0 ? 'var(--red)' : 'var(--green)'}
-          accentColor={saldoTotal > 0 ? 'var(--red)' : 'var(--green)'}
         />
         <StatCard
           label="Ventas este mes"
@@ -70,7 +78,6 @@ export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
           icon={Icons.ventas}
           iconBg="var(--blue-bg)"
           iconColor="var(--blue)"
-          accentColor="var(--blue)"
         />
         <StatCard
           label="Cobrado este mes"
@@ -80,7 +87,6 @@ export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
           icon={Icons.cobrado}
           iconBg="var(--green-bg)"
           iconColor="var(--green)"
-          accentColor="var(--green)"
         />
         <StatCard
           label="Entregas hoy"
@@ -89,7 +95,6 @@ export function Dashboard({ locales, salidas, pagos, getCC, onPago }) {
           icon={Icons.hoy}
           iconBg="var(--purple-bg)"
           iconColor="var(--purple)"
-          accentColor="var(--purple)"
         />
       </div>
 
