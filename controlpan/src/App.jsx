@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useStore } from './hooks/useStore';
 import { Dashboard } from './pages/Dashboard';
 import { Salidas } from './pages/Salidas';
+import { PorCobrar } from './pages/PorCobrar';
 import { Pagos, PagoModal } from './pages/Pagos';
 import { CuentaCorriente } from './pages/CuentaCorriente';
 import { Configuracion } from './pages/Configuracion';
@@ -9,12 +10,16 @@ import { Icons } from './components/Icons';
 import { ToastContainer, toast } from './components/Toast';
 import { today } from './utils';
 
+// `corto` es la etiqueta de la barra inferior en telefono: con seis pestañas,
+// "Cuenta Corriente" y "Configuración" no entran en 375px y la ultima quedaba
+// fuera de la pantalla, sin forma de llegar a ella.
 const TABS = [
-  { id: 'dashboard', label: 'Resumen',         icon: Icons.dashboard },
-  { id: 'salidas',   label: 'Salidas',          icon: Icons.salidas   },
-  { id: 'pagos',     label: 'Pagos',            icon: Icons.pagos     },
-  { id: 'cuentas',   label: 'Cuenta Corriente', icon: Icons.cuentas   },
-  { id: 'config',    label: 'Configuración',    icon: Icons.config    },
+  { id: 'dashboard', label: 'Resumen',          corto: 'Resumen', icon: Icons.dashboard },
+  { id: 'cobrar',    label: 'Por cobrar',       corto: 'Cobrar',  icon: Icons.deuda     },
+  { id: 'salidas',   label: 'Salidas',          corto: 'Salidas', icon: Icons.salidas   },
+  { id: 'pagos',     label: 'Pagos',            corto: 'Pagos',   icon: Icons.pagos     },
+  { id: 'cuentas',   label: 'Cuenta Corriente', corto: 'Cuenta',  icon: Icons.cuentas   },
+  { id: 'config',    label: 'Configuración',    corto: 'Config',  icon: Icons.config    },
 ];
 
 function LoadingScreen() {
@@ -95,6 +100,7 @@ export default function App() {
           >
             {t.icon}
             <span className="nav-label">{t.label}</span>
+            <span className="nav-label-corta">{t.corto}</span>
           </button>
         ))}
       </nav>
@@ -112,6 +118,15 @@ export default function App() {
                 pagos={store.pagos}
                 ajustes={store.ajustes}
                 getCC={store.getCC}
+                onPago={openPago}
+              />
+            )}
+            {tab === 'cobrar' && (
+              <PorCobrar
+                locales={store.locales}
+                salidas={store.salidas}
+                pagos={store.pagos}
+                ajustes={store.ajustes}
                 onPago={openPago}
               />
             )}

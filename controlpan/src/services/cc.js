@@ -159,3 +159,80 @@ export function estadoPorSalida(datos) {
   }
   return porSalida;
 }
+
+// ── Riesgo de cobranza ───────────────────────────────────────────────────────
+// Ordenar por monto pone siempre arriba al local mas grande, que puede estar
+// pagando puntualmente. Lo que marca el riesgo es la antiguedad: hace cuanto
+// esta impaga la entrega mas vieja que todavia se debe.
+
+const DIA = 86400000;
+
+/** Dias enteros entre dos fechas 'YYYY-MM-DD'. */
+export function diasEntre(desde, hasta) {
+  if (!desde || !hasta) return null;
+  return Math.round((Date.parse(hasta) - Date.parse(desde)) / DIA);
+}
+
+/** Umbrales de atraso, en dias. */
+export const DIAS_ATRASADO = 30;
+export const DIAS_CRITICO  = 60;
+
+export function nivelRiesgo(saldo, dias) {
+  if (saldo <= 0 || dias === null)   return 'al-dia';
+  if (dias >= DIAS_CRITICO)          return 'critico';
+  if (dias >= DIAS_ATRASADO)         return 'atrasado';
+  return 'reciente';
+}
+
+const ORDEN_NIVEL = { critico: 0, atrasado: 1, reciente: 2, 'al-dia': 3 };
+
+/**
+ * Estado de cobranza de un local: cuanto se le debe, desde cuando, y que
+ * entregas lo componen.
+ *
+ * @param hoy fecha de referencia 'YYYY-MM-DD' (parametro para poder testear)
+ */
+export function cobranzaLocal(nombre, datos, hoy) {
+  const im = imputarPagos(nombre, datos);
+  const cc = calcularCC(nombre, datos);
+
+  // Las filas ya vienen de la mas vieja a la mas nueva.
+  const impagas = im.filas.filter(f => f.pendiente > 0);
+
+  // La deuda previa al corte es mas vieja que cualquier entrega: si quedo algo
+  // sin imputar, eso es lo mas atrasado que tiene el local.
+  const desde = im.sinImputar > 0 && im.corte
+    ? im.corte
+    : impagas[0]?.fecha || null;
+
+  const dias  = desde ? diasEntre(desde, hoy) : null;
+  const nivel = nivelRiesgo(cc.saldo, dias);
+
+  const vencido = im.sinImputar
+    + impagas
+        .filter(f => diasEntre(f.fecha, hoy) >= DIAS_ATRASADO)
+        .reduce((a, f) => a + f.pendiente, 0);
+
+  return {
+    nombre,
+    saldo: cc.saldo,
+    ultimoPago: cc.ultimoPago,
+    diasSinPagar: cc.ultimoPago ? diasEntre(cc.ultimoPago, hoy) : null,
+    impagas,
+    sinImputar: im.sinImputar,
+    saldoAFavor: im.saldoAFavor,
+    corte: im.corte,
+    desde, dias, nivel,
+    vencido: Math.min(vencido, Math.max(0, cc.saldo)),
+  };
+}
+
+/** Cobranza de varios locales, de mas urgente a menos. */
+export function colaDeCobranza(nombres, datos, hoy) {
+  return nombres
+    .map(n => cobranzaLocal(n, datos, hoy))
+    .sort((a, b) =>
+      ORDEN_NIVEL[a.nivel] - ORDEN_NIVEL[b.nivel] ||
+      (b.dias || 0) - (a.dias || 0) ||
+      b.saldo - a.saldo);
+}
